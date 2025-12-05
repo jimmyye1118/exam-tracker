@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CS Master's Exam Tracker - 資工考研戰情室</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        background: '#0f172a', // 深海藍背景
+                        surface: '#1e293b',    // 卡片背景
+                        primary: '#3b82f6',    // 主色調
+                        accent: '#8b5cf6',     // 次要色調
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 玻璃擬態 (Glassmorphism) */
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* 隱藏滾動條但保留功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Loading 動畫 */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-200 antialiased selection:bg-primary selection:text-white pb-24 lg:pb-0 lg:pl-64">
+
+    <div id="loading-overlay" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm hidden">
+        <div class="loader mb-4"></div>
+        <p class="text-primary font-bold tracking-wider animate-pulse">資料同步中...</p>
+    </div>
+
+    <aside class="hidden lg:flex flex-col w-64 h-screen fixed left-0 top-0 glass border-r border-slate-700/50 z-40">
+        <div class="p-6">
+            <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">CS 戰情室</h1>
+            <p class="text-xs text-slate-500 mt-1">Graduate Exam Tracker</p>
+        </div>
+        <nav class="flex-1 px-4 space-y-2">
+            <button onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/10 text-slate-400 hover:text-white data-[active=true]:bg-primary/20 data-[active=true]:text-blue-400" data-tab="dashboard">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                儀表板
+            </button>
+            <button onclick="switchTab('tracker')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/10 text-slate-400 hover:text-white data-[active=true]:bg-primary/20 data-[active=true]:text-blue-400" data-tab="tracker">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                戰績登錄
+            </button>
+            <button onclick="switchTab('resources')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all hover:bg-white/10 text-slate-400 hover:text-white data-[active=true]:bg-primary/20 data-[active=true]:text-blue-400" data-tab="resources">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                考古題資源
+            </button>
+        </nav>
+        <div class="p-4 text-xs text-slate-600 text-center">
+            v2.0 Mobile First (Filter Added)
+        </div>
+    </aside>
+
+    <main class="p-4 md:p-8 max-w-7xl mx-auto">
+        
+        <section id="view-dashboard" class="space-y-6 animate-fade-in">
+            <div class="glass rounded-2xl p-6 relative overflow-hidden group">
+                <div class="absolute -right-10 -top-10 w-32 h-32 bg-primary/20 rounded-full blur-3xl group-hover:bg-primary/30 transition-all"></div>
+                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">距離 2026/02/01 考試</h2>
+                <div class="flex items-end gap-2">
+                    <span id="countdown-days" class="text-5xl md:text-6xl font-bold text-white tracking-tighter">0</span>
+                    <span class="text-xl text-slate-400 mb-2">Days Left</span>
+                </div>
+                <div class="mt-4 w-full bg-slate-700/50 h-2 rounded-full overflow-hidden">
+                    <div id="time-progress" class="bg-gradient-to-r from-blue-500 to-purple-500 h-full w-[0%] transition-all duration-1000"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass rounded-2xl p-4 md:p-6 flex flex-col items-center">
+                    <h3 class="text-lg font-bold text-white mb-4 w-full text-left">戰力分析 (Average)</h3>
+                    <div class="relative w-full h-64 md:h-80">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-6">
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="glass rounded-xl p-4 text-center">
+                            <div class="text-2xl font-bold text-green-400" id="stat-completed">0</div>
+                            <div class="text-xs text-slate-400 mt-1">已完成</div>
+                        </div>
+                        <div class="glass rounded-xl p-4 text-center">
+                            <div class="text-2xl font-bold text-yellow-400" id="stat-process">0</div>
+                            <div class="text-xs text-slate-400 mt-1">進行中</div>
+                        </div>
+                        <div class="glass rounded-xl p-4 text-center">
+                            <div class="text-2xl font-bold text-slate-400" id="stat-total">0</div>
+                            <div class="text-xs text-slate-500 mt-1">總題數</div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 flex-1">
+                        <h3 class="text-lg font-bold text-white mb-4">近 30 天刷題熱度</h3>
+                        <div class="grid grid-cols-10 gap-2" id="heatmap-grid">
+                            </div>
+                        <div class="flex justify-end items-center gap-2 mt-4 text-xs text-slate-500">
+                            <span>Less</span>
+                            <div class="w-3 h-3 rounded bg-slate-800"></div>
+                            <div class="w-3 h-3 rounded bg-green-900"></div>
+                            <div class="w-3 h-3 rounded bg-green-500"></div>
+                            <span>More</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-tracker" class="hidden space-y-6 animate-fade-in">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <h2 class="text-2xl font-bold text-white">考古題戰績</h2>
+                <button onclick="openModal()" class="w-full md:w-auto bg-primary hover:bg-blue-600 text-white px-6 py-2.5 rounded-xl font-medium shadow-lg shadow-blue-500/20 transition-all flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    新增紀錄
+                </button>
+            </div>
+
+            <div class="glass rounded-xl p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                <select id="filter-school" onchange="renderTracker()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                    <option value="all">📍 所有學校</option>
+                    </select>
+                <select id="filter-category" onchange="renderTracker()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                    <option value="all">📚 所有考科</option>
+                    <option value="Math">數學</option>
+                    <option value="HW">硬體</option>
+                    <option value="SW">軟體</option>
+                </select>
+                <select id="filter-status" onchange="renderTracker()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                    <option value="all">⚪ 所有狀態</option>
+                    <option value="未完成">🔴 未完成</option>
+                    <option value="進行中">🟡 進行中</option>
+                    <option value="已完成">🟢 已完成/訂正</option>
+                </select>
+                <select id="filter-sort" onchange="renderTracker()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-primary">
+                    <option value="year-desc">📅 年份 (新→舊)</option>
+                    <option value="year-asc">📅 年份 (舊→新)</option>
+                    <option value="score-desc">💯 分數 (高→低)</option>
+                    <option value="score-asc">💯 分數 (低→高)</option>
+                </select>
+            </div>
+
+            <div class="glass rounded-2xl overflow-hidden min-h-[50vh]">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm text-slate-400">
+                        <thead class="bg-slate-800/50 text-slate-200 uppercase text-xs font-semibold">
+                            <tr>
+                                <th class="p-4 min-w-[100px]">學校</th>
+                                <th class="p-4">年份</th>
+                                <th class="p-4">考科</th>
+                                <th class="p-4">分數</th>
+                                <th class="p-4">狀態</th>
+                                <th class="p-4 min-w-[120px]">筆記</th>
+                                <th class="p-4 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tracker-table-body" class="divide-y divide-slate-700/50">
+                            </tbody>
+                    </table>
+                </div>
+                <div id="empty-state" class="hidden flex flex-col items-center justify-center py-12 text-slate-500">
+                    <svg class="w-16 h-16 mb-4 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <p>沒有符合條件的資料</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-resources" class="hidden space-y-6 animate-fade-in">
+            <h2 class="text-2xl font-bold text-white">考古題傳送門</h2>
+            
+            <div class="flex p-1 bg-slate-800/50 rounded-xl w-full md:w-fit">
+                <button onclick="filterResources('top')" class="resource-tab flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white data-[active=true]:bg-slate-700 data-[active=true]:text-white data-[active=true]:shadow" data-category="top">頂大 (台清交成)</button>
+                <button onclick="filterResources('mid')" class="resource-tab flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white data-[active=true]:bg-slate-700 data-[active=true]:text-white data-[active=true]:shadow" data-category="mid">中字輩</button>
+                <button onclick="filterResources('other')" class="resource-tab flex-1 md:flex-none px-6 py-2 rounded-lg text-sm font-medium transition-all text-slate-400 hover:text-white data-[active=true]:bg-slate-700 data-[active=true]:text-white data-[active=true]:shadow" data-category="other">科大 / 其他</button>
+            </div>
+
+            <div id="resource-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                </div>
+        </section>
+
+    </main>
+
+    <nav class="lg:hidden fixed bottom-0 left-0 w-full glass-panel flex justify-around items-center h-16 px-2 z-40">
+        <button onclick="switchTab('dashboard')" class="nav-btn-mobile flex flex-col items-center justify-center w-full h-full text-slate-500 hover:text-blue-400 data-[active=true]:text-blue-500" data-tab="dashboard">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+            <span class="text-[10px]">儀表板</span>
+        </button>
+        <button onclick="switchTab('tracker')" class="nav-btn-mobile flex flex-col items-center justify-center w-full h-full text-slate-500 hover:text-blue-400 data-[active=true]:text-blue-500" data-tab="tracker">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+            <span class="text-[10px]">戰績</span>
+        </button>
+        <button onclick="switchTab('resources')" class="nav-btn-mobile flex flex-col items-center justify-center w-full h-full text-slate-500 hover:text-blue-400 data-[active=true]:text-blue-500" data-tab="resources">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+            <span class="text-[10px]">資源</span>
+        </button>
+    </nav>
+
+    <div id="modal" class="fixed inset-0 z-50 hidden flex items-center justify-center px-4">
+        <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div class="glass relative w-full max-w-md rounded-2xl p-6 transform transition-all scale-100">
+            <h3 class="text-xl font-bold text-white mb-6" id="modal-title">新增戰績</h3>
+            
+            <form id="record-form" class="space-y-4">
+                <input type="hidden" id="record-id">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">學校</label>
+                        <select id="input-school" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary appearance-none">
+                            </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">年份 (民國)</label>
+                        <select id="input-year" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary appearance-none">
+                            </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">考科 (三大類)</label>
+                    <select id="input-category" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary appearance-none">
+                        <option value="Math">數學 (線代/離散)</option>
+                        <option value="HW">硬體 (OS/計組)</option>
+                        <option value="SW">軟體 (DS/Algo)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">分數 (0-100)</label>
+                        <input type="number" id="input-score" min="0" max="100" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary" placeholder="85">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1">狀態</label>
+                        <select id="input-status" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary appearance-none">
+                            <option value="未完成">未完成</option>
+                            <option value="進行中">進行中</option>
+                            <option value="已完成">已完成</option>
+                            <option value="已訂正">已訂正</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">備註 / 筆記</label>
+                    <textarea id="input-note" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-primary resize-none" placeholder="紀錄這年的考點，例如：Deadlock, DP..."></textarea>
+                </div>
+
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors">取消</button>
+                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-primary hover:bg-blue-600 text-white font-medium transition-colors shadow-lg shadow-blue-500/20">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ================= Configuration & Data =================
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxjK_slgo_GS3TwkiuRsQK9vq6l_f4PtA75qQJFz0g-ZKpPM6Uex598eJGefuZhMJRNZw/exec';
+
+        const schoolList = [
+            "國立臺灣大學 (NTU)", "國立清華大學 (NTHU)", "國立陽明交通大學 (NYCU)", "國立成功大學 (NCKU)",
+            "國立中央大學 (NCU)", "國立中興大學 (NCHU)", "國立中山大學 (NSYSU)", "國立中正大學 (CCU)",
+            "國立臺北科技大學 (NTUT)", "國立臺灣科技大學 (NTUST)", "國立臺北大學 (NTPU)", "國立高雄大學 (NUK)",
+            "國立臺灣師範大學 (NTNU)", "國立臺灣海洋大學 (NTOU)"
+        ];
+
+        const resources = {
+            top: [
+                { name: "台大 (NTU)", url: "https://www.lib.ntu.edu.tw/exam/" },
+                { name: "清大 (NTHU)", url: "https://libs.nthu.edu.tw/resources/exam-paper" },
+                { name: "交大 (NYCU)", url: "https://ocr-lib.nycu.edu.tw/exam/" },
+                { name: "成大 (NCKU)", url: "http://book.lib.ncku.edu.tw/cgi-bin/s_exam/exam.cgi" }
+            ],
+            mid: [
+                { name: "中央 (NCU)", url: "https://rapid.lib.ncu.edu.tw:8080/exam/" },
+                { name: "中興 (NCHU)", url: "https://lib.nchu.edu.tw/index.php/nchu-exam" },
+                { name: "中山 (NSYSU)", url: "https://lis.nsysu.edu.tw/p/412-1001-6014.php?Lang=zh-tw" },
+                { name: "中正 (CCU)", url: "https://cs.ccu.edu.tw/p/404-1094-6488.php?Lang=zh-tw" }
+            ],
+            other: [
+                { name: "北大 (NTPU)", url: "https://library.ntpu.edu.tw/singlehtml/ac25779bd9b54d81a6af5b46ea0c7f97?cntId=fd401d6d0b494594aa3abb2f9b23e35f" },
+                { name: "高大 (NUK)", url: "https://lic.nuk.edu.tw/p/412-1012-2823.php?Lang=zh-tw" },
+                { name: "北科 (NTUT)", url: "https://lib.ntut.edu.tw/p/412-1025-1329.php" },
+                { name: "台科 (NTUST)", url: "https://library.ntust.edu.tw/p/412-1049-1627.php" },
+                { name: "師大 (NTNU)", url: "https://www.lib.ntnu.edu.tw/holding/exam.jsp" },
+                { name: "海大 (NTOU)", url: "https://lib.ntou.edu.tw/p/412-1013-441.php" }
+            ]
+        };
+
+        // 考科映射 (User View -> DB Value)
+        const subjectMap = {
+            'Math': 'Linear/Discrete',
+            'HW': 'OS/Arch',
+            'SW': 'DS/Algo'
+        };
+
+        let globalData = [];
+        let radarChartInstance = null;
+
+        // ================= Initialization =================
+        document.addEventListener('DOMContentLoaded', () => {
+            initInputs();
+            initCountdown();
+            initResources();
+            switchTab('dashboard');
+            
+            // 初始載入資料
+            fetchData();
+        });
+
+        function initInputs() {
+            // 填充學校下拉選單 (新增/編輯 Form)
+            const schoolSelect = document.getElementById('input-school');
+            // 填充學校下拉選單 (Filter)
+            const filterSchoolSelect = document.getElementById('filter-school');
+            
+            schoolList.forEach(s => {
+                const schoolName = s.split(' ')[0].replace('國立', ''); // 簡化名稱
+                
+                // Form
+                const opt1 = document.createElement('option');
+                opt1.value = schoolName;
+                opt1.textContent = s;
+                schoolSelect.appendChild(opt1);
+
+                // Filter
+                const opt2 = document.createElement('option');
+                opt2.value = schoolName;
+                opt2.textContent = schoolName;
+                filterSchoolSelect.appendChild(opt2);
+            });
+
+            // 填充年份下拉選單 (100 - 116)
+            const yearSelect = document.getElementById('input-year');
+            for(let i = 116; i >= 100; i--) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `${i} 年`;
+                yearSelect.appendChild(opt);
+            }
+        }
+
+        // ================= Core Logic: GAS Sync =================
+        async function fetchData() {
+            showLoading(true);
+            try {
+                // Google Apps Script 的 doPost 可以處理 action
+                const response = await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: 'read' }) // 告訴後端我們要讀取
+                });
+                
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const data = await response.json();
+                
+                // 排序：最新的 last_updated 在前，或年份大在前
+                globalData = data.sort((a, b) => b.year - a.year);
+                
+                updateDashboard();
+                renderTracker(); // 這裡現在會套用預設的 Filter
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                alert(`連線失敗！請檢查網路或 API URL。\n錯誤訊息: ${error.message}`);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function saveData(payload) {
+            showLoading(true);
+            try {
+                const response = await fetch(GAS_API_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ 
+                        action: 'write', 
+                        payload: payload 
+                    })
+                });
+                
+                const result = await response.json();
+                if(result.status === 'success') {
+                    closeModal();
+                    await fetchData(); // 重新讀取以更新畫面
+                } else {
+                    throw new Error('GAS returned error');
+                }
+            } catch (error) {
+                console.error('Save Error:', error);
+                alert('儲存失敗，請稍後再試。');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // ================= UI: Dashboard =================
+        function initCountdown() {
+            const targetDate = new Date('2026-02-01T00:00:00');
+            const now = new Date();
+            const totalDays = Math.ceil((targetDate - new Date('2024-12-01')) / (1000 * 60 * 60 * 24)); // 假設起點計算進度
+            
+            function update() {
+                const current = new Date();
+                const diff = targetDate - current;
+                const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                
+                document.getElementById('countdown-days').textContent = days > 0 ? days : 0;
+                
+                // 進度條動畫
+                const passed = totalDays - days;
+                const pct = Math.min(100, Math.max(0, (passed / totalDays) * 100));
+                setTimeout(() => {
+                    document.getElementById('time-progress').style.width = `${pct}%`;
+                }, 500);
+            }
+            update();
+        }
+
+        function updateDashboard() {
+            // 1. 統計數據
+            const total = globalData.length;
+            const completed = globalData.filter(d => d.status === '已完成' || d.status === '已訂正').length;
+            const process = globalData.filter(d => d.status === '進行中').length;
+            
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-completed').textContent = completed;
+            document.getElementById('stat-process').textContent = process;
+
+            // 2. 雷達圖資料準備
+            const cats = ['Math', 'HW', 'SW'];
+            const scores = cats.map(cat => {
+                const items = globalData.filter(d => d.category === cat && d.score > 0);
+                if (items.length === 0) return 0;
+                const sum = items.reduce((a, b) => a + parseInt(b.score), 0);
+                return (sum / items.length).toFixed(1);
+            });
+
+            renderRadarChart(scores);
+
+            // 3. 熱力圖 (模擬 30 天)
+            renderHeatmap();
+        }
+
+        function renderRadarChart(dataPoints) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            if (radarChartInstance) radarChartInstance.destroy();
+
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['數學 (Math)', '硬體 (HW)', '軟體 (SW)'],
+                    datasets: [{
+                        label: '平均分數',
+                        data: dataPoints,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: '#3b82f6',
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#3b82f6',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                            pointLabels: { color: '#94a3b8', font: { size: 12 } },
+                            ticks: { display: false } // 隱藏刻度數字
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    maintainAspectRatio: false
+                }
+            });
+        }
+
+        function renderHeatmap() {
+            const grid = document.getElementById('heatmap-grid');
+            grid.innerHTML = '';
+            
+            // 簡單生成 30 個方格代表最近 30 天
+            // 真實邏輯應該解析 last_updated 日期
+            const today = new Date();
+            for(let i=29; i>=0; i--) {
+                const d = new Date();
+                d.setDate(today.getDate() - i);
+                const dateStr = d.toISOString().split('T')[0]; // YYYY-MM-DD
+                
+                // 找當天有沒有刷題
+                const count = globalData.filter(item => {
+                    // 假設 last_updated 是 ISO string 或單純日期
+                    return item.last_updated && item.last_updated.includes(dateStr);
+                }).length;
+
+                const cell = document.createElement('div');
+                cell.className = 'w-full h-8 rounded-md transition-all hover:scale-110';
+                
+                // 顏色深淺
+                if(count === 0) cell.classList.add('bg-slate-800');
+                else if(count === 1) cell.classList.add('bg-green-900');
+                else if(count === 2) cell.classList.add('bg-green-700');
+                else cell.classList.add('bg-green-500');
+
+                cell.title = `${dateStr}: ${count} 題`;
+                grid.appendChild(cell);
+            }
+        }
+
+        // ================= UI: Tracker (Modified for Filter & Sort) =================
+        function renderTracker() {
+            const tbody = document.getElementById('tracker-table-body');
+            tbody.innerHTML = '';
+
+            // 1. 取得過濾條件
+            const filterSchool = document.getElementById('filter-school').value;
+            const filterCategory = document.getElementById('filter-category').value;
+            const filterStatus = document.getElementById('filter-status').value;
+            const filterSort = document.getElementById('filter-sort').value;
+
+            // 2. 執行過濾
+            let displayData = globalData.filter(item => {
+                const matchSchool = filterSchool === 'all' || item.school.includes(filterSchool);
+                const matchCategory = filterCategory === 'all' || item.category === filterCategory;
+                
+                let matchStatus = true;
+                if (filterStatus === '已完成') {
+                    matchStatus = (item.status === '已完成' || item.status === '已訂正');
+                } else if (filterStatus !== 'all') {
+                    matchStatus = item.status === filterStatus;
+                }
+
+                return matchSchool && matchCategory && matchStatus;
+            });
+
+            // 3. 執行排序
+            displayData.sort((a, b) => {
+                if (filterSort === 'year-desc') return b.year - a.year;
+                if (filterSort === 'year-asc') return a.year - b.year;
+                if (filterSort === 'score-desc') return b.score - a.score;
+                if (filterSort === 'score-asc') return a.score - b.score;
+                return 0;
+            });
+            
+            // 4. 渲染
+            if (displayData.length === 0) {
+                document.getElementById('empty-state').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('empty-state').classList.add('hidden');
+
+            displayData.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-700/30 transition-colors border-b border-slate-700/50 last:border-0';
+                
+                // 分數顏色與 Icon
+                let scoreClass = 'text-slate-400';
+                let trophy = '';
+                const s = parseInt(item.score);
+                if (s < 50) scoreClass = 'text-red-400 font-bold';
+                else if (s >= 50 && s < 80) scoreClass = 'text-yellow-400';
+                else if (s >= 80) {
+                    scoreClass = 'text-green-400 font-bold';
+                    trophy = '🏆';
+                }
+
+                // 狀態 Badge 顏色
+                const statusColors = {
+                    '未完成': 'bg-slate-700 text-slate-300',
+                    '進行中': 'bg-yellow-500/20 text-yellow-300',
+                    '已完成': 'bg-green-500/20 text-green-300',
+                    '已訂正': 'bg-purple-500/20 text-purple-300'
+                };
+                const statusClass = statusColors[item.status] || statusColors['未完成'];
+
+                tr.innerHTML = `
+                    <td class="p-4 font-medium text-white">${item.school}</td>
+                    <td class="p-4">${item.year}</td>
+                    <td class="p-4">
+                        <span class="text-xs px-2 py-1 rounded bg-slate-700">${item.category}</span>
+                    </td>
+                    <td class="p-4 ${scoreClass}">${item.score} ${trophy}</td>
+                    <td class="p-4"><span class="text-xs px-2 py-1 rounded-full ${statusClass}">${item.status}</span></td>
+                    <td class="p-4 text-xs text-slate-500 max-w-[150px] truncate" title="${item.note || ''}">${item.note || '-'}</td>
+                    <td class="p-4 text-right">
+                        <button onclick="editRecord('${item.id}')" class="text-blue-400 hover:text-blue-300 text-sm">編輯</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Form Handling
+        const modal = document.getElementById('modal');
+        const form = document.getElementById('record-form');
+
+        function openModal(isEdit = false) {
+            modal.classList.remove('hidden');
+            if(!isEdit) {
+                document.getElementById('modal-title').textContent = '新增戰績';
+                form.reset();
+                document.getElementById('record-id').value = Date.now(); // 新增時產生 ID
+            }
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        function editRecord(id) {
+            const record = globalData.find(d => d.id == id);
+            if(!record) return;
+
+            document.getElementById('modal-title').textContent = '編輯戰績';
+            document.getElementById('record-id').value = record.id;
+            
+            // 嘗試匹配學校，如果全名不對就選取大概
+            const schoolSel = document.getElementById('input-school');
+            for(let opt of schoolSel.options) {
+                if(record.school.includes(opt.value)) {
+                    schoolSel.value = opt.value;
+                    break;
+                }
+            }
+            
+            document.getElementById('input-year').value = record.year;
+            document.getElementById('input-category').value = record.category;
+            document.getElementById('input-score').value = record.score;
+            document.getElementById('input-status').value = record.status;
+            document.getElementById('input-note').value = record.note;
+
+            openModal(true);
+        }
+
+        form.onsubmit = (e) => {
+            e.preventDefault();
+            
+            const cat = document.getElementById('input-category').value;
+            const payload = {
+                id: document.getElementById('record-id').value,
+                school: document.getElementById('input-school').value,
+                year: document.getElementById('input-year').value,
+                category: cat,
+                subject: subjectMap[cat], // 自動填入對應的子科目
+                score: document.getElementById('input-score').value,
+                status: document.getElementById('input-status').value,
+                note: document.getElementById('input-note').value,
+                last_updated: new Date().toISOString()
+            };
+
+            saveData(payload);
+        };
+
+        // ================= UI: Resources =================
+        function initResources() {
+            filterResources('top');
+        }
+
+        function filterResources(category) {
+            // 更新 Tab 樣式
+            document.querySelectorAll('.resource-tab').forEach(btn => {
+                btn.dataset.active = (btn.dataset.category === category);
+            });
+
+            // 渲染 Grid
+            const grid = document.getElementById('resource-grid');
+            grid.innerHTML = '';
+            
+            const list = resources[category];
+            list.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'glass rounded-xl p-5 hover:bg-slate-800/80 transition-all group';
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-lg">🏫</div>
+                        <a href="${item.url}" target="_blank" class="bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1">
+                            前往下載 
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                        </a>
+                    </div>
+                    <h3 class="font-bold text-white mb-2">${item.name}</h3>
+                    <p class="text-xs text-slate-500 mb-3">官方歷屆試題下載專區</p>
+                    <textarea class="w-full bg-slate-900/50 border border-slate-700 rounded p-2 text-xs text-slate-300 resize-none focus:outline-none focus:border-blue-500/50" rows="2" placeholder="備註該校出題習慣 (存在本地)" onchange="saveLocalNote('${item.name}', this.value)"></textarea>
+                `;
+                
+                // 讀取本地筆記
+                const savedNote = localStorage.getItem(`note_${item.name}`);
+                if(savedNote) {
+                    card.querySelector('textarea').value = savedNote;
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        function saveLocalNote(key, value) {
+            localStorage.setItem(`note_${key}`, value);
+        }
+
+        // ================= Utilities =================
+        function switchTab(tabId) {
+            // 隱藏所有 View
+            ['dashboard', 'tracker', 'resources'].forEach(id => {
+                document.getElementById(`view-${id}`).classList.add('hidden');
+            });
+            // 顯示目標 View
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+            // 更新按鈕狀態 (Mobile & Desktop)
+            document.querySelectorAll('[data-tab]').forEach(btn => {
+                btn.dataset.active = (btn.dataset.tab === tabId);
+            });
+        }
+
+        function showLoading(show) {
+            const el = document.getElementById('loading-overlay');
+            if(show) el.classList.remove('hidden');
+            else el.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
